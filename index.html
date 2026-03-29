@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Sentinela</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ── TOKENS ─────────────────────────────────────── */
+        :root {
+            --bg:        #000000;
+            --surface:   #040904;
+            --border:    #0e190e;
+            --border-2:  #162316;
+            --border-3:  #1e321e;
+            --text:      #e6f5e6;
+            --text-2:    #8aac8a;
+            --text-3:    #3d5c3d;
+            --text-4:    #1f2e1f;
+            --green:     #22c55e;   /* shellcraft-style: not neon, refined */
+            --green-dim: #052e14;
+            --green-glow: rgba(34,197,94,0.08);
+            --amber:     #f59e0b;
+            --red:       #ef4444;
+        }
+
+        /* ── RESET ──────────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+
+        /* ── BASE ───────────────────────────────────────── */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+            /* shellcraft dot-grid */
+            background-image: radial-gradient(circle, #0e190e 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* ── PAGE WRAPPER ───────────────────────────────── */
+        .page {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 80px 24px 120px;
+        }
+
+        /* ── HEADER ─────────────────────────────────────── */
+        header {
+            text-align: center;
+            max-width: 600px;
+            width: 100%;
+            margin-bottom: 72px;
+            animation: up 0.55s ease both;
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px;
+            border: 1px solid var(--border-2);
+            border-radius: 999px;
+            background: rgba(34,197,94,0.04);
+            margin-bottom: 28px;
+        }
+
+        .eyebrow-dot {
+            width: 5px; height: 5px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 6px var(--green);
+            animation: pulse 2.5s ease-in-out infinite;
+        }
+
+        .eyebrow span {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: var(--text-3);
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            font-size: clamp(26px, 4.5vw, 40px);
+            font-weight: 600;
+            line-height: 1.2;
+            letter-spacing: -0.025em;
+            margin-bottom: 20px;
+        }
+
+        h1 .muted { color: var(--text-3); font-weight: 500; }
+        h1 .accent { color: var(--green); }
+
+        .lead {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12.5px;
+            color: var(--text-2);
+            line-height: 1.9;
+        }
+
+        /* ── MAIN COLUMN ────────────────────────────────── */
+        .col {
+            width: 100%;
+            max-width: 520px;
+        }
+
+        /* ── SECTION HEADER ─────────────────────────────── */
+        .col-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            animation: up 0.55s 0.05s ease both;
+        }
+
+        .col-header h2 {
+            font-size: 15px;
+            font-weight: 500;
+            letter-spacing: -0.01em;
+        }
+
+        .col-header-hint {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: var(--text-4);
+            letter-spacing: 0.08em;
+        }
+
+        /* ── ACCORDION STACK ────────────────────────────── */
+        .stack {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* connector arrow between cards */
+        .arrow {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 26px;
+            color: var(--text-4);
+            font-size: 13px;
+            font-family: 'JetBrains Mono', monospace;
+            transition: color 0.25s;
+            user-select: none;
+        }
+
+        .arrow.lit { color: var(--green); }
+
+        /* ── CARD ───────────────────────────────────────── */
+        .card {
+            position: relative;
+            width: 100%;
+            text-align: left;
+            background: var(--bg);
+            border: 1px solid var(--border-2);
+            border-radius: 12px;
+            padding: 0;
+            cursor: pointer;
+            color: inherit;
+            font-family: inherit;
+            transition: border-color 0.2s, background 0.2s, transform 0.15s;
+            overflow: hidden;
+        }
+
+        .card:hover {
+            border-color: var(--border-3);
+            background: var(--surface);
+            transform: translateX(2px);
+        }
+
+        .card.open {
+            border-color: var(--border-3);
+            background: var(--surface);
+            transform: translateX(2px);
+        }
+
+        /* green left bar */
+        .card::after {
+            content: '';
+            position: absolute;
+            left: 0; top: 8px; bottom: 8px;
+            width: 2px;
+            border-radius: 2px;
+            background: transparent;
+            transition: background 0.25s, box-shadow 0.25s;
+        }
+
+        .card.open::after {
+            background: var(--green);
+            box-shadow: 0 0 10px rgba(34,197,94,0.35);
+        }
+
+        /* summary row */
+        .card-summary {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 18px 16px 20px;
+        }
+
+        .card-index {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 9px;
+            color: var(--text-4);
+            letter-spacing: 0.1em;
+            min-width: 18px;
+            transition: color 0.2s;
+        }
+
+        .card.open .card-index { color: var(--green); }
+
+        .card-icon {
+            width: 34px; height: 34px;
+            border: 1px solid var(--border-2);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px;
+            flex-shrink: 0;
+            background: var(--bg);
+            transition: border-color 0.2s;
+        }
+
+        .card.open .card-icon { border-color: var(--border-3); }
+
+        .card-info { flex: 1; }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 2px;
+            letter-spacing: -0.01em;
+        }
+
+        .badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 8px;
+            letter-spacing: 0.06em;
+            padding: 2px 6px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .badge-green { background: var(--green-dim); color: var(--green); }
+        .badge-amber { background: rgba(245,158,11,0.08); color: var(--amber); border: 1px solid rgba(245,158,11,0.15); }
+        .badge-red   { background: rgba(239,68,68,0.07); color: var(--red);   border: 1px solid rgba(239,68,68,0.15); }
+        .badge-gray  { background: var(--border-2); color: var(--text-3); }
+
+        .card-sub {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: var(--text-4);
+        }
+
+        .card-toggle {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            color: var(--text-4);
+            transition: transform 0.25s, color 0.25s;
+            flex-shrink: 0;
+        }
+
+        .card.open .card-toggle {
+            transform: rotate(45deg);
+            color: var(--green);
+        }
+
+        /* body */
+        .card-body {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.38s cubic-bezier(0.4,0,0.2,1);
+        }
+
+        .card.open .card-body { max-height: 360px; }
+
+        .card-body-inner {
+            border-top: 1px solid var(--border);
+            padding: 14px 20px 18px 20px;
+        }
+
+        .card-desc {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11.5px;
+            color: var(--text-2);
+            line-height: 1.85;
+            margin-bottom: 14px;
+        }
+
+        .card-desc strong { color: var(--text); font-weight: 500; }
+
+        .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            padding: 3px 9px;
+            border: 1px solid var(--border-2);
+            border-radius: 5px;
+            color: var(--text-3);
+            background: var(--bg);
+            transition: border-color 0.18s, color 0.18s;
+        }
+
+        .tag:hover { border-color: var(--border-3); color: var(--green); }
+
+        /* ── STATS ROW ──────────────────────────────────── */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3,1fr);
+            gap: 1px;
+            margin-bottom: 56px;
+            border: 1px solid var(--border-2);
+            border-radius: 10px;
+            overflow: hidden;
+            width: 100%;
+            max-width: 520px;
+            animation: up 0.55s 0.08s ease both;
+        }
+
+        .stat {
+            padding: 22px 18px;
+            background: var(--surface);
+        }
+
+        .stat-n {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--green);
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+
+        .stat-l {
+            font-size: 12px;
+            color: var(--text-3);
+            line-height: 1.4;
+        }
+
+        /* ── DIVIDER ────────────────────────────────────── */
+        .divider {
+            width: 100%;
+            max-width: 520px;
+            border: none;
+            border-top: 1px solid var(--border-2);
+            margin: 56px 0;
+        }
+
+        /* ── DIFF GRID ──────────────────────────────────── */
+        .diff-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            width: 100%;
+            max-width: 520px;
+            margin-bottom: 56px;
+            animation: up 0.55s 0.1s ease both;
+        }
+
+        .diff {
+            padding: 18px;
+            border: 1px solid var(--border-2);
+            border-radius: 10px;
+            background: var(--surface);
+            transition: border-color 0.2s;
+        }
+
+        .diff:hover { border-color: var(--border-3); }
+
+        .diff-code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 9px;
+            color: var(--green);
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .diff-title {
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 6px;
+            letter-spacing: -0.01em;
+        }
+
+        .diff-text {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10.5px;
+            color: var(--text-3);
+            line-height: 1.75;
+        }
+
+        /* ── BUDGET ─────────────────────────────────────── */
+        .budget {
+            width: 100%;
+            max-width: 520px;
+            border: 1px solid var(--border-2);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 56px;
+            animation: up 0.55s 0.1s ease both;
+        }
+
+        .brow {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 13px 18px;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.15s;
+        }
+
+        .brow:last-child { border-bottom: none; }
+        .brow:hover { background: var(--surface); }
+
+        .brow.total {
+            background: var(--surface);
+            border-top: 1px solid var(--border-2);
+        }
+
+        .brow-label { font-size: 13px; color: var(--text-2); }
+        .brow.total .brow-label { color: var(--text); font-weight: 500; }
+
+        .brow-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--text-3);
+        }
+
+        .brow.total .brow-val { color: var(--green); }
+
+        /* ── TIMELINE ───────────────────────────────────── */
+        .timeline {
+            display: grid;
+            grid-template-columns: repeat(4,1fr);
+            gap: 8px;
+            width: 100%;
+            max-width: 520px;
+            margin-bottom: 0;
+            animation: up 0.55s 0.12s ease both;
+        }
+
+        .tq {
+            padding: 14px;
+            border: 1px solid var(--border-2);
+            border-radius: 8px;
+            background: var(--surface);
+        }
+
+        .tq.active { border-color: var(--border-3); background: #030a03; }
+
+        .tq-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 9px;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--text-4);
+            margin-bottom: 6px;
+        }
+
+        .tq.active .tq-label { color: var(--green); }
+
+        .tq-title {
+            font-size: 12px;
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        .tq-items {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 9.5px;
+            color: var(--text-3);
+            line-height: 1.8;
+        }
+
+        /* ── FOOTER ─────────────────────────────────────── */
+        footer {
+            margin-top: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 520px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border-2);
+            animation: up 0.55s 0.15s ease both;
+        }
+
+        .footer-l {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: var(--text-4);
+            letter-spacing: 0.06em;
+        }
+
+        .footer-l strong { color: var(--text-3); }
+
+        .footer-pill {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 4px 10px;
+            border: 1px solid var(--border-2);
+            border-radius: 999px;
+        }
+
+        .footer-dot {
+            width: 5px; height: 5px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 5px var(--green);
+            animation: pulse 2.5s ease-in-out infinite;
+        }
+
+        .footer-status {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 9px;
+            color: var(--text-3);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        /* ── SECTION LABEL ──────────────────────────────── */
+        .sec-label {
+            width: 100%;
+            max-width: 520px;
+            margin-bottom: 16px;
+            animation: up 0.55s 0.05s ease both;
+        }
+
+        .sec-label-inner {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 9px;
+            color: var(--text-4);
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+
+        .sec-label-inner::before {
+            content: '';
+            display: block;
+            width: 14px; height: 1px;
+            background: var(--green);
+        }
+
+        /* ── ANIMATIONS ─────────────────────────────────── */
+        @keyframes up {
+            from { opacity: 0; transform: translateY(14px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.25; }
+        }
+
+        /* stagger the stack items */
+        .stack > *:nth-child(1)  { animation: up 0.5s 0.12s ease both; }
+        .stack > *:nth-child(2)  { animation: up 0.5s 0.17s ease both; }
+        .stack > *:nth-child(3)  { animation: up 0.5s 0.22s ease both; }
+        .stack > *:nth-child(4)  { animation: up 0.5s 0.27s ease both; }
+        .stack > *:nth-child(5)  { animation: up 0.5s 0.32s ease both; }
+        .stack > *:nth-child(6)  { animation: up 0.5s 0.37s ease both; }
+        .stack > *:nth-child(7)  { animation: up 0.5s 0.42s ease both; }
+        .stack > *:nth-child(8)  { animation: up 0.5s 0.47s ease both; }
+        .stack > *:nth-child(9)  { animation: up 0.5s 0.52s ease both; }
+        .stack > *:nth-child(10) { animation: up 0.5s 0.57s ease both; }
+        .stack > *:nth-child(11) { animation: up 0.5s 0.62s ease both; }
+
+        @media (max-width: 540px) {
+            .diff-grid { grid-template-columns: 1fr; }
+            .timeline   { grid-template-columns: 1fr 1fr; }
+            .stats       { grid-template-columns: 1fr; }
+            footer { flex-direction: column; gap: 12px; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+
+    <!-- ── HEADER ── -->
+    <header>
+        <div class="eyebrow">
+            <span class="eyebrow-dot"></span>
+            <span class="mono">Auditoria Cibernética Contínua</span>
+        </div>
+        <h1>
+            Você acha que tem segurança.<br>
+            <span class="muted">São 3 agentes a testar ao mesmo tempo.</span>
+        </h1>
+        <p class="lead">
+            IA agêntica, servidor MCP modificado, sandboxing isolado —<br>
+            cada camada tem um papel. Vamos desconstruir o sistema completo.
+        </p>
+    </header>
+
+    <!-- ── STATS ── -->
+    <div class="stats">
+        <div class="stat">
+            <div class="stat-n mono">73%</div>
+            <div class="stat-l">ataques exploram falhas conhecidas</div>
+        </div>
+        <div class="stat">
+            <div class="stat-n mono">24/7</div>
+            <div class="stat-l">monitoramento contínuo</div>
+        </div>
+        <div class="stat">
+            <div class="stat-n mono">0</div>
+            <div class="stat-l">falsos positivos reportados</div>
+        </div>
+    </div>
+
+    <!-- ── ARCHITECTURE STACK ── -->
+    <div class="col">
+        <div class="col-header">
+            <h2>A arquitetura do Nexus Sentinela</h2>
+            <span class="col-header-hint mono">Clique para expandir</span>
+        </div>
+    </div>
+
+    <div class="stack" id="stack" style="width:100%;max-width:520px;">
+
+        <!-- 01 Motor Cognitivo -->
+        <button class="card" onclick="toggle(this)">
+            <div class="card-summary">
+                <span class="card-index mono">01</span>
+                <div class="card-icon">🧠</div>
+                <div class="card-info">
+                    <div class="card-title">Motor Cognitivo <span class="badge badge-green">Core</span></div>
+                    <div class="card-sub mono">GLM-4 open source · on-premise</div>
+                </div>
+                <span class="card-toggle">+</span>
+            </div>
+            <div class="card-body">
+                <div class="card-body-inner">
+                    <p class="card-desc">O cérebro do sistema. <strong>GLM-4</strong> rodando em infraestrutura própria, sem qualquer dependência de APIs externas. Garante soberania total dos dados e conformidade com <strong>LGPD</strong>. Raciocina sobre os resultados dos agentes e toma decisões estratégicas autónomas.</p>
+                    <div class="tags">
+                        <span class="tag">GLM-4</span>
+                        <span class="tag">On-Premise</span>
+                        <span class="tag">GPU Local</span>
+                        <span class="tag">LGPD</span>
+                    </div>
+                </div>
+            </div>
+        </button>
+
+        <div class="arrow" id="a1">↓</div>
+
+        <!-- 02 MCP Server -->
+        <button class="card" onclick="toggle(this)">
+            <div class="card-summary">
+                <span class="card-index mono">02</span>
+                <div class="card-icon">⚙️</div>
+                <div class="card-info">
+                    <div class="card-title">Servidor MCP Modificado <span class="badge badge-amber">Custom</span></div>
+                    <div class="card-sub mono">Model Context Protocol · ferramentas nativas</div>
+                </div>
+                <span class="card-toggle">+</span>
+            </div>
+            <div class="card-body">
+                <div class="card-body-inner">
+                    <p class="card-desc">Protocolo modificado que permite à IA interagir nativamente com ferramentas de segurança como <strong>Nmap</strong> e <strong>Metasploit</strong> como extensões diretas do seu raciocínio — sem wrappers. A IA não <em>chama</em> ferramentas; ela <strong>pensa com elas</strong>.</p>
+                    <div class="tags">
+                        <span class="tag">MCP Protocol</span>
+                        <span class="tag">Nmap</span>
+                        <span class="tag">Metasploit</span>
+                        <span class="tag">Plugin API</span>
+                    </div>
+                </div>
+            </div>
+        </button>
+
+        <div class="arrow" id="a2">↓</div>
+
+        <!-- 03 Scout -->
+        <button class="card" onclick="toggle(this)">
+            <div class="card-summary">
+                <span class="card-index mono">03</span>
+                <div class="card-icon">🔍</div>
+                <div class="card-info">
+                    <div class="card-title">Agente Scout <span class="badge badge-green">Reconhecimento</span></div>
+                    <div class="card-sub mono">mapeamento da superfície de ataque</div>
+                </div>
+                <span class="card-toggle">+</span>
+            </div>
+            <div class="card-body">
+                <div class="card-body-inner">
+                    <p class="card-desc">Responsável pelo reconhecimento inicial. Mapeia hosts ativos, portas expostas, serviços e versões de software. Opera em <strong>modo stealth</strong> para não disparar alertas. Passa contexto enriquecido ao Planner.</p>
+                    <div class="tags">
+                        <span class="tag">Nmap</span>
+                        <span class="tag">Masscan</span>
+                        <span class="tag">OSINT</span>
+                        <span class="tag">Stealth Mode</span>
+                    </div>
+                </div>
+            </div>
+        </button>
+
+        <div class="arrow" id="a3">↓</div>
+
+        <!-- 04 Planner -->
+        <button class="card" onclick="toggle(this)">
+            <div class="card-summary">
+                <span class="card-index mono">04</span>
+                <div class="card-icon">📋</div>
+                <div class="card-info">
+                    <div class="card-title">Agente Planner <span class="badge badge-amber">Estratégia</span></div>
+                    <div class="card-sub mono">priorização e sequenciamento de exploits</div>
+                </div>
+                <span class="card-toggle">+</span>
+            </div>
+            <div class="card-body">
+                <div class="card-body-inner">
+                    <p class="card-desc">Analisa o mapeamento do Scout e define a <strong>estratégia de teste</strong>. Prioriza vulnerabilidades por criticidade (<strong>CVSS 4.0</strong>), planeia sequências de ataque e aloca o Exploiter para os vetores mais críticos.</p>
+                    <div class="tags">
+                        <span class="tag">CVSS 4.0</span>
+                        <span class="tag">CVE Database</span>
+                        <span class="tag">Attack Trees</span>
+                        <span class="tag">Risk Scoring</span>
+                    </div>
+                </div>
+            </div>
+        </button>
+
+        <div class="arrow" id="a4">↓</div>
+
+        <!-- 05 Exploiter -->
+        <button class="card" onclick="toggle(this)">
+            <div class="card-summary">
+                <span class="card-index mono">05</span>
+                <div class="card-icon">⚡</div>
+                <div class="card-info">
+                    <div class="card-title">Agente Exploiter <span class="badge badge-red">Execução</span></div>
+                    <div class="card-sub mono">prova de conceito em sandbox isolada</div>
+                </div>
+                <span class="card-toggle">+</span>
+            </div>
+            <div class="card-body">
+                <div class="card-body-inner">
+                    <p class="card-desc">Executa os testes em <strong>ambiente sandbox isolado</strong> (Firecracker / gVisor). Prova a existência da falha antes de reportar — elimina os falsos positivos na raiz. Gera evidências forenses e relatórios prontos para CISOs e auditores.</p>
+                    <div class="tags">
+                        <span class="tag">Metasploit</span>
+                        <span class="tag">Firecracker</span>
+                        <span class="tag">gVisor</span>
+                        <span class="tag">PoC</span>
+                    </div>
+                </div>
+            </div>
+        </button>
+
+        <div class="arrow" id="a5">↓</div>
+
+        <!-- 06 Report -->
+        <button class="card" onclick="toggle(this)">
+            <div class="card-summary">
+                <span class="card-index mono">06</span>
+                <div class="card-icon">📊</div>
+                <div class="card-info">
+                    <div class="card-title">Relatório CVSS 4.0 <span class="badge badge-green">Output</span></div>
+                    <div class="card-sub mono">evidências verificadas · conformidade LGPD</div>
+                </div>
+                <span class="card-toggle">+</span>
+            </div>
+            <div class="card-body">
+                <div class="card-body-inner">
+                    <p class="card-desc">Relatórios estruturados com <strong>score CVSS 4.0</strong>, prova de exploração, impacto no negócio e plano de remediação. Formato adequado para CISOs, auditores e conformidade com <strong>LGPD</strong> e ISO 27001.</p>
+                    <div class="tags">
+                        <span class="tag">CVSS 4.0</span>
+                        <span class="tag">PDF Export</span>
+                        <span class="tag">ISO 27001</span>
+                        <span class="tag">LGPD</span>
+                        <span class="tag">Dashboard</span>
+                    </div>
+                </div>
+            </div>
+        </button>
+
+    </div><!-- /stack -->
+
+    <hr class="divider">
+
+    <!-- ── DIFERENCIAIS ── -->
+    <div class="sec-label">
+        <span class="sec-label-inner">Diferenciais</span>
+    </div>
+
+    <div class="diff-grid">
+        <div class="diff">
+            <div class="diff-code mono">[ 01 ] Soberania</div>
+            <div class="diff-title">Zero dependência externa</div>
+            <p class="diff-text">GLM-4 roda inteiramente on-premise. Os dados nunca saem do perímetro. Conformidade total com LGPD.</p>
+        </div>
+        <div class="diff">
+            <div class="diff-code mono">[ 02 ] Validação</div>
+            <div class="diff-title">Zero falsos positivos</div>
+            <p class="diff-text">Falha provada em sandbox antes de ser reportada. Apenas vulnerabilidades reais chegam à equipa.</p>
+        </div>
+        <div class="diff">
+            <div class="diff-code mono">[ 03 ] Continuidade</div>
+            <div class="diff-title">Auditoria 24/7</div>
+            <p class="diff-text">Monitoramento contínuo em vez de pentests pontuais. Novas superfícies detectadas automaticamente.</p>
+        </div>
+        <div class="diff">
+            <div class="diff-code mono">[ 04 ] Mercado</div>
+            <div class="diff-title">B2B / B2G LGPD</div>
+            <p class="diff-text">SaaS para órgãos públicos, bancos e infraestruturas críticas com obrigação regulatória.</p>
+        </div>
+    </div>
+
+    <hr class="divider">
+
+    <!-- ── ORÇAMENTO ── -->
+    <div class="sec-label">
+        <span class="sec-label-inner">Orçamento · R$ 86.000</span>
+    </div>
+
+    <div class="budget">
+        <div class="brow">
+            <span class="brow-label">Infraestrutura — Nuvem GPU / VPS</span>
+            <span class="brow-val mono">R$ 35.000</span>
+        </div>
+        <div class="brow">
+            <span class="brow-label">Capital — Workstations GPU</span>
+            <span class="brow-val mono">R$ 25.000</span>
+        </div>
+        <div class="brow">
+            <span class="brow-label">Serviços Jurídicos e Conformidade LGPD</span>
+            <span class="brow-val mono">R$ 14.000</span>
+        </div>
+        <div class="brow">
+            <span class="brow-label">Marketing e Comercialização</span>
+            <span class="brow-val mono">R$ 12.000</span>
+        </div>
+        <div class="brow total">
+            <span class="brow-label">Total do Projeto · 12 meses</span>
+            <span class="brow-val mono">R$ 86.000</span>
+        </div>
+    </div>
+
+    <!-- ── TIMELINE ── -->
+    <div class="sec-label">
+        <span class="sec-label-inner">Cronograma</span>
+    </div>
+
+    <div class="timeline">
+        <div class="tq">
+            <div class="tq-label mono">Q1</div>
+            <div class="tq-title">Setup</div>
+            <div class="tq-items mono">Infra GPU<br>Servidor MCP<br>GLM-4</div>
+        </div>
+        <div class="tq">
+            <div class="tq-label mono">Q2</div>
+            <div class="tq-title">Agentes</div>
+            <div class="tq-items mono">Scout<br>Planner<br>Lógica MAS</div>
+        </div>
+        <div class="tq">
+            <div class="tq-label mono">Q3</div>
+            <div class="tq-title">Sandbox</div>
+            <div class="tq-items mono">Firecracker<br>gVisor<br>Exploiter</div>
+        </div>
+        <div class="tq active">
+            <div class="tq-label mono">Q4</div>
+            <div class="tq-title">MVP ✓</div>
+            <div class="tq-items mono">Pilotos<br>CVSS 4.0<br>Lançamento</div>
+        </div>
+    </div>
+
+    <!-- ── FOOTER ── -->
+    <footer>
+        <span class="footer-l mono"><strong>Nexus Sentinela</strong> · Proposta Centelha 2026</span>
+        <div class="footer-pill">
+            <span class="footer-dot"></span>
+            <span class="footer-status mono">Sistema Activo</span>
+        </div>
+    </footer>
+
+</div><!-- /page -->
+
+<script>
+    function toggle(card) {
+        const wasOpen = card.classList.contains('open');
+
+        // close all cards & reset arrows
+        document.querySelectorAll('.card').forEach((c, i) => {
+            c.classList.remove('open');
+            const arrow = document.getElementById('a' + (i + 1));
+            if (arrow) arrow.classList.remove('lit');
+        });
+
+        if (!wasOpen) {
+            card.classList.add('open');
+            // light up the arrow above this card
+            const cards = [...document.querySelectorAll('.card')];
+            const idx = cards.indexOf(card); // 0-based
+            if (idx > 0) {
+                const arrow = document.getElementById('a' + idx);
+                if (arrow) arrow.classList.add('lit');
+            }
+        }
+    }
+</script>
+</body>
+</html>
